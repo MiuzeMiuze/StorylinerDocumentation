@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Story Tool — Building Your First Interactive Narrative in Unity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #14141f;
+    --bg-deep: #0d0d15;
+    --surface: #1c1c2c;
+    --surface-2: #232336;
+    --line: #313149;
+    --text: #ece7dc;
+    --muted: #9791ab;
+    --muted-2: #6d6884;
+
+    --amber: #e8b463;      /* narrative / dialogue */
+    --amber-dim: #4a3d28;
+    --rose: #d1567e;       /* branching / choice / conditional */
+    --rose-dim: #402431;
+    --teal: #5ec8b8;       /* data / variables */
+    --teal-dim: #223b38;
+    --violet: #8b7fd6;     /* cinematic / flow */
+    --violet-dim: #2c2748;
+
+    --serif: "Fraunces", Georgia, serif;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+
+    --radius: 10px;
+  }
+
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce){
+    html{ scroll-behavior: auto; }
+    *{ animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.65;
+    font-size: 16px;
+  }
+
+  a{ color: var(--amber); text-decoration: none; }
+  a:hover{ text-decoration: underline; }
+  a:focus-visible, button:focus-visible, summary:focus-visible{
+    outline: 2px solid var(--teal);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  ::selection{ background: var(--rose); color: #14141f; }
+
+  /* ---------- progress bar ---------- */
+  #progress{
+    position: fixed; top:0; left:0; height:3px; width:0%;
+    background: linear-gradient(90deg, var(--amber), var(--rose), var(--teal));
+    z-index: 500;
+    transition: width 80ms linear;
+  }
+
+  /* ---------- top bar (mobile) ---------- */
+  #topbar{
+    display:none;
+    position: sticky; top:0; z-index: 400;
+    background: rgba(20,20,31,0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #topbar .brand{ font-family: var(--serif); font-weight:600; font-size: 1rem; }
+  #topbar button{
+    background: var(--surface-2); color: var(--text); border:1px solid var(--line);
+    border-radius: 8px; padding: 8px 12px; font-family: var(--mono); font-size: 0.8rem; cursor:pointer;
+  }
+
+  /* ---------- hero ---------- */
+  header.hero{
+    position: relative;
+    padding: 88px 24px 64px;
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(232,180,99,0.14), transparent 60%),
+      radial-gradient(ellipse 900px 500px at 85% 0%, rgba(209,86,126,0.14), transparent 60%),
+      var(--bg-deep);
+    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .hero-inner{ max-width: 900px; margin: 0 auto; position: relative; z-index: 2; }
+  .eyebrow{
+    font-family: var(--mono); letter-spacing: 0.14em; text-transform: uppercase;
+    font-size: 0.72rem; color: var(--muted); display:flex; gap:10px; align-items:center;
+    margin-bottom: 22px; flex-wrap: wrap;
+  }
+  .eyebrow .dot{ width:5px; height:5px; border-radius:50%; background: var(--muted-2); }
+  .badge{
+    border:1px solid var(--line); border-radius: 999px; padding: 3px 10px;
+    color: var(--muted); background: rgba(255,255,255,0.02);
+  }
+  .badge.b-amber{ color: var(--amber); border-color: var(--amber-dim); }
+
+  h1.title{
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 5vw, 3.4rem);
+    line-height: 1.08;
+    margin: 0 0 18px;
+    letter-spacing: -0.01em;
+  }
+  h1.title em{
+    font-style: italic; font-weight: 500;
+    background: linear-gradient(90deg, var(--amber), var(--rose));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero-sub{
+    color: var(--muted); font-size: 1.08rem; max-width: 62ch; margin: 0 0 34px;
+  }
+  .hero-meta{
+    display:flex; gap: 28px; flex-wrap: wrap; font-family: var(--mono); font-size: 0.82rem; color: var(--muted-2);
+    padding-top: 22px; border-top: 1px dashed var(--line);
+  }
+  .hero-meta strong{ color: var(--text); font-weight: 500; }
+
+  /* ---------- timeline hero visual (signature element) ---------- */
+  .timeline-strip{
+    margin-top: 46px;
+    padding: 22px 18px 26px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow-x: auto;
+  }
+  .timeline-strip-label{
+    font-family: var(--mono); font-size: 0.7rem; color: var(--muted-2);
+    text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 14px;
+  }
+  .timeline-track{
+    display:flex; align-items: center; min-width: 640px; position: relative;
+  }
+  .timeline-track::before{
+    content:""; position:absolute; left:20px; right:20px; top:22px; height:2px;
+    background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 12px);
+    z-index:0;
+  }
+  .chip{
+    position: relative; z-index:1; flex: 1; display:flex; flex-direction: column; align-items:center;
+    gap: 8px; padding: 0 6px;
+  }
+  .chip-dot{
+    width: 44px; height:44px; border-radius: 10px; display:flex; align-items:center; justify-content:center;
+    font-family: var(--mono); font-size: 1.1rem; font-weight:600; border: 1px solid transparent;
+  }
+  .chip-label{ font-family: var(--mono); font-size: 0.68rem; color: var(--muted); text-align:center; white-space: nowrap; }
+  .fam-narrative .chip-dot{ background: var(--amber-dim); color: var(--amber); border-color: var(--amber); }
+  .fam-branch .chip-dot{ background: var(--rose-dim); color: var(--rose); border-color: var(--rose); }
+  .fam-data .chip-dot{ background: var(--teal-dim); color: var(--teal); border-color: var(--teal); }
+  .fam-flow .chip-dot{ background: var(--violet-dim); color: var(--violet); border-color: var(--violet); }
+
+  /* ---------- layout ---------- */
+  .layout{
+    max-width: 1200px; margin: 0 auto; padding: 0 24px;
+    display: grid; grid-template-columns: 250px 1fr; gap: 56px;
+    align-items: start;
+  }
+
+  nav.toc{
+    position: sticky; top: 24px;
+    padding: 26px 0 40px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+  }
+  nav.toc .toc-title{
+    font-family: var(--mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em;
+    color: var(--muted-2); margin-bottom: 14px;
+  }
+  nav.toc ol{ list-style:none; margin:0; padding:0; counter-reset: toc; }
+  nav.toc li{ counter-increment: toc; margin-bottom: 2px; }
+  nav.toc a{
+    display:flex; gap: 10px; align-items:baseline;
+    color: var(--muted); font-size: 0.86rem; padding: 7px 10px; border-radius: 7px;
+    text-decoration: none; transition: background 120ms, color 120ms;
+  }
+  nav.toc a::before{
+    content: counter(toc, decimal-leading-zero);
+    font-family: var(--mono); font-size: 0.72rem; color: var(--muted-2); min-width: 20px;
+  }
+  nav.toc a:hover{ background: var(--surface); color: var(--text); }
+  nav.toc a.active{ background: var(--surface-2); color: var(--amber); }
+  nav.toc a.active::before{ color: var(--amber); }
+
+  main{ min-width: 0; padding: 48px 0 100px; }
+
+  section{
+    margin-bottom: 74px;
+    scroll-margin-top: 24px;
+  }
+  section:first-of-type{ margin-top: 0; }
+
+  .sec-head{
+    display:flex; align-items: baseline; gap: 18px; margin-bottom: 22px;
+    padding-bottom: 16px; border-bottom: 1px solid var(--line);
+  }
+  .sec-num{
+    font-family: var(--serif); font-style: italic; font-weight: 300;
+    font-size: 2.4rem; color: var(--muted-2); line-height: 1;
+  }
+  .sec-head h2{
+    font-family: var(--serif); font-weight: 600; font-size: 1.7rem; margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .fam-tag{
+    font-family: var(--mono); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 3px 9px; border-radius: 999px; border: 1px solid; margin-left: auto; white-space: nowrap;
+    align-self: center;
+  }
+  .fam-tag.narrative{ color: var(--amber); border-color: var(--amber-dim); background: rgba(232,180,99,0.06); }
+  .fam-tag.branch{ color: var(--rose); border-color: var(--rose-dim); background: rgba(209,86,126,0.06); }
+  .fam-tag.data{ color: var(--teal); border-color: var(--teal-dim); background: rgba(94,200,184,0.06); }
+  .fam-tag.flow{ color: var(--violet); border-color: var(--violet-dim); background: rgba(139,127,214,0.06); }
+
+  section p{ color: #d6d1e0; max-width: 70ch; }
+  section h3{
+    font-family: var(--sans); font-weight: 600; font-size: 1.05rem; color: var(--text);
+    margin: 30px 0 12px;
+  }
+
+  ul.tut-list, ol.tut-list{ max-width: 68ch; color: #d6d1e0; padding-left: 22px; }
+  ul.tut-list li, ol.tut-list li{ margin-bottom: 8px; }
+
+  code, .inline-code{
+    font-family: var(--mono); font-size: 0.86em; background: var(--surface-2);
+    padding: 1px 6px; border-radius: 5px; color: var(--amber); border: 1px solid var(--line);
+  }
+
+  /* callouts */
+  .callout{
+    display:flex; gap: 14px; padding: 16px 18px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--line); margin: 20px 0; max-width: 70ch;
+  }
+  .callout .icon{ font-family: var(--mono); font-weight:700; flex-shrink:0; margin-top: 1px; }
+  .callout.tip{ border-color: var(--teal-dim); }
+  .callout.tip .icon{ color: var(--teal); }
+  .callout.note{ border-color: var(--amber-dim); }
+  .callout.note .icon{ color: var(--amber); }
+  .callout p{ margin:0; color: var(--muted); font-size: 0.94rem; }
+  .callout strong{ color: var(--text); }
+
+  /* example box */
+  .example{
+    font-family: var(--mono); font-size: 0.86rem; background: var(--bg-deep);
+    border: 1px solid var(--line); border-left: 3px solid var(--amber);
+    padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 18px 0; max-width: 70ch;
+    color: #d9c9a3;
+  }
+  .example .k{ color: var(--muted-2); }
+
+  /* step cards */
+  .steps{ display:flex; flex-direction:column; gap: 14px; margin: 20px 0; max-width: 70ch; }
+  .step{
+    display:flex; gap: 16px; padding: 16px 18px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .step .n{
+    font-family: var(--mono); font-weight:600; color: var(--bg); background: var(--muted);
+    width: 26px; height: 26px; border-radius: 50%; display:flex; align-items:center; justify-content:center;
+    flex-shrink:0; font-size: 0.8rem;
+  }
+  .step p{ margin: 0; }
+
+  /* checklist */
+  .checklist{ display:flex; flex-direction: column; gap: 10px; max-width: 70ch; margin: 18px 0; }
+  .checklist label{
+    display:flex; gap: 12px; align-items:flex-start; padding: 10px 14px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+    cursor: pointer; font-size: 0.92rem; color: var(--muted);
+  }
+  .checklist input{ margin-top: 3px; accent-color: var(--teal); }
+  .checklist label:has(input:checked){ color: var(--text); border-color: var(--teal-dim); }
+
+  /* tables */
+  .table-wrap{ overflow-x:auto; margin: 20px 0; border: 1px solid var(--line); border-radius: var(--radius); }
+  table{ width:100%; border-collapse: collapse; font-size: 0.9rem; min-width: 560px; }
+  thead th{
+    text-align:left; font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted-2); background: var(--surface); padding: 12px 16px; border-bottom: 1px solid var(--line);
+  }
+  tbody td{ padding: 13px 16px; border-bottom: 1px solid var(--line); color: #d6d1e0; vertical-align: top; }
+  tbody tr:last-child td{ border-bottom: none; }
+  tbody tr:hover{ background: rgba(255,255,255,0.015); }
+  .fam-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right: 8px; }
+  .fam-dot.narrative{ background: var(--amber); }
+  .fam-dot.branch{ background: var(--rose); }
+  .fam-dot.data{ background: var(--teal); }
+  .fam-dot.flow{ background: var(--violet); }
+
+  /* screenshot placeholders */
+  .shot{
+    margin: 26px 0; border-radius: var(--radius); overflow:hidden;
+    border: 1px solid var(--line); background: var(--bg-deep); max-width: 70ch;
+  }
+  .shot-bar{
+    display:flex; gap:6px; align-items:center; padding: 10px 14px; background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .shot-bar span{ width:9px; height:9px; border-radius:50%; background: var(--line); }
+  .shot-bar .fname{
+    margin-left: 10px; font-family: var(--mono); font-size: 0.72rem; color: var(--muted-2);
+  }
+  .shot-body{
+    aspect-ratio: 16/9; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:10px; background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 14px),
+      var(--bg-deep);
+    color: var(--muted-2); text-align:center; padding: 20px;
+  }
+  .shot-body .tag{
+    font-family: var(--mono); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em;
+    border: 1px dashed var(--muted-2); padding: 4px 10px; border-radius: 999px;
+  }
+  .shot-body .desc{ font-size: 0.86rem; max-width: 40ch; color: var(--muted); }
+  .shot-body .icon{ font-size: 1.6rem; opacity: 0.5; }
+
+  /* architecture / component cards */
+  .cards{
+    display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 14px; margin: 22px 0; max-width: 78ch;
+  }
+  .card{
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .card h4{ margin: 0 0 6px; font-family: var(--mono); font-size: 0.85rem; color: var(--amber); }
+  .card p{ margin:0; font-size: 0.85rem; color: var(--muted); max-width: none; }
+
+  /* back to top */
+  #top-btn{
+    position: fixed; right: 22px; bottom: 22px; z-index: 300;
+    width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--surface-2); color: var(--text); cursor: pointer; font-size: 1rem;
+    opacity: 0; pointer-events: none; transition: opacity 200ms;
+  }
+  #top-btn.show{ opacity: 1; pointer-events: auto; }
+
+  footer{
+    border-top: 1px solid var(--line); padding: 46px 24px 60px; text-align:center;
+    color: var(--muted-2); font-family: var(--serif); font-style: italic; font-size: 1.2rem;
+  }
+  footer .fine{
+    font-family: var(--mono); font-style: normal; font-size: 0.74rem; color: var(--muted-2);
+    margin-top: 14px;
+  }
+
+  @media (max-width: 880px){
+    #topbar{ display:flex; }
+    header.hero{ padding: 40px 20px 44px; }
+    .layout{ grid-template-columns: 1fr; padding: 0 20px; }
+    nav.toc{
+      position: fixed; top: 0; left: 0; height: 100vh; width: 78vw; max-width: 320px;
+      background: var(--bg-deep); border-right: 1px solid var(--line); z-index: 450;
+      padding: 70px 18px 40px; transform: translateX(-100%); transition: transform 220ms ease;
+      max-height: none;
+    }
+    nav.toc.open{ transform: translateX(0); }
+    main{ padding: 30px 0 80px; }
+    .sec-head{ flex-wrap: wrap; }
+    .fam-tag{ margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+
+<div id="topbar">
+  <span class="brand">Story Tool</span>
+  <button id="menu-btn" aria-expanded="false" aria-controls="toc">☰ Contents</button>
+</div>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">
+      <span class="badge b-amber">Version 1.0</span>
+      <span class="dot"></span>
+      <span>For Unity 2020.3+</span>
+      <span class="dot"></span>
+      <span>Story Tool Team</span>
+      <span class="dot"></span>
+      <span>July 2026</span>
+    </div>
+    <h1 class="title">Building your first <em>interactive narrative</em> in Unity</h1>
+    <p class="hero-sub">
+      A ground-up walkthrough of the Story Tool — the timeline-based dialogue, branching,
+      and cinematics framework for Unity. No scripting required to finish this tutorial.
+    </p>
+    <div class="hero-meta">
+      <span>⏱ <strong>~35 min</strong> read</span>
+      <span>◆ <strong>Beginner</strong> friendly</span>
+      <span>◇ <strong>0</strong> lines of C# required</span>
+      <span>16 <strong>chapters</strong></span>
+    </div>
+
+    <div class="timeline-strip">
+      <div class="timeline-strip-label">A story tool timeline, end to end</div>
+      <div class="timeline-track">
+        <div class="chip fam-narrative"><div class="chip-dot">Aa</div><div class="chip-label">Dialogue</div></div>
+        <div class="chip fam-branch"><div class="chip-dot">◇</div><div class="chip-label">Choice</div></div>
+        <div class="chip fam-data"><div class="chip-dot">x=</div><div class="chip-label">Set Variable</div></div>
+        <div class="chip fam-branch"><div class="chip-dot">if</div><div class="chip-label">Conditional</div></div>
+        <div class="chip fam-flow"><div class="chip-dot">▶</div><div class="chip-label">Director</div></div>
+        <div class="chip fam-flow"><div class="chip-dot">⏳</div><div class="chip-label">Wait</div></div>
+        <div class="chip fam-data"><div class="chip-dot">⛁</div><div class="chip-label">Save</div></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" id="toc">
+    <div class="toc-title">On this page</div>
+    <ol>
+      <li><a href="#introduction">Introduction</a></li>
+      <li><a href="#prerequisites">Prerequisites</a></li>
+      <li><a href="#installing">Installing the Story Tool</a></li>
+      <li><a href="#architecture">Core architecture</a></li>
+      <li><a href="#first-scene">Setting up your first scene</a></li>
+      <li><a href="#editor-ui">Exploring the Scene Editor UI</a></li>
+      <li><a href="#dialogue">Adding dialogue</a></li>
+      <li><a href="#choices">Choices &amp; branching</a></li>
+      <li><a href="#conditionals">Conditional logic &amp; variables</a></li>
+      <li><a href="#data">Set Variable &amp; conditions</a></li>
+      <li><a href="#cinematics">Cinematics &amp; visual effects</a></li>
+      <li><a href="#testing">Testing your scene</a></li>
+      <li><a href="#pools">Pools &amp; arcs</a></li>
+      <li><a href="#ui-customization">Customizing the UI</a></li>
+      <li><a href="#saving">Saving &amp; loading</a></li>
+      <li><a href="#appendix">Element reference</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <section id="introduction">
+      <div class="sec-head"><span class="sec-num">01</span><h2>Introduction</h2></div>
+      <p>
+        The Story Tool is a Unity-based framework for creating interactive narrative experiences.
+        It combines a visual scene editor with a powerful runtime system that handles dialogue,
+        branching, conditions, cinematics, and data persistence — all without writing code.
+        This tutorial will guide you through creating your first interactive scene from scratch.
+      </p>
+      <h3>By the end, you will be able to</h3>
+      <ul class="tut-list">
+        <li>Create a new scene asset and configure its background, music, and fades.</li>
+        <li>Add dialogue lines with character portraits and poses.</li>
+        <li>Implement player choices that branch the story.</li>
+        <li>Use conditional logic based on player-tracked variables.</li>
+        <li>Test your scene inside the Unity Editor.</li>
+      </ul>
+    </section>
+
+    <section id="prerequisites">
+      <div class="sec-head"><span class="sec-num">02</span><h2>Prerequisites</h2></div>
+      <ul class="tut-list">
+        <li><strong>Unity</strong> 2020.3 or newer (2021 LTS recommended).</li>
+        <li>A Unity project with the Story Tool package imported.</li>
+        <li>Basic knowledge of the Unity interface (Project window, Inspector, Hierarchy, Play mode).</li>
+        <li>No C# scripting knowledge is required, but it helps for advanced customisation.</li>
+      </ul>
+    </section>
+
+    <section id="installing">
+      <div class="sec-head"><span class="sec-num">03</span><h2>Installing the Story Tool</h2></div>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><p>Obtain the Story Tool package (<code>.unitypackage</code> or from a custom package manager).</p></div>
+        <div class="step"><div class="n">2</div><p>Import it into your Unity project: <strong>Assets → Import Package → Custom Package</strong> and select the file.</p></div>
+        <div class="step"><div class="n">3</div><p>After import, you'll find a <code>StoryTool/</code> folder with scripts, prefabs, and example assets, plus optional sample scenes and prefabs for reference.</p></div>
+        <div class="step"><div class="n">4</div><p>Create a <strong>StoryProject</strong> asset: right-click in the Project window → <strong>Create → Story → Story Project</strong>, and name it <code>MyProject</code>. This asset holds all your scenes, actors, variables, and localization tables.</p></div>
+      </div>
+      <div class="callout note">
+        <span class="icon">NOTE</span>
+        <p>The <code>StoryRunner</code> GameObject (with the <code>StoryRunner</code> component) and <code>DialogueUI</code> prefab are typically placed in your first scene. If you have the sample package, these are already set up.</p>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="sec-head"><span class="sec-num">04</span><h2>Understanding the core architecture</h2></div>
+      <p>The Story Tool consists of several key components that work together:</p>
+      <div class="cards">
+        <div class="card"><h4>StoryProject</h4><p>A ScriptableObject database storing all scenes, actors, global variables, and localization data.</p></div>
+        <div class="card"><h4>StorySceneSO</h4><p>Represents a single scene — a Timeline (list of elements) plus visual/audio settings like background, BGM, and fades.</p></div>
+        <div class="card"><h4>Scene Elements</h4><p>The building blocks of a timeline: Dialogue, Choice, Conditional, Director, Wait, Set Variable, and more.</p></div>
+        <div class="card"><h4>VisualEngine</h4><p>Handles all visual and audio output — backgrounds, portraits, cinematics, sound effects, music.</p></div>
+        <div class="card"><h4>DialogueUI</h4><p>Displays dialogue text, character portraits, and choice buttons to the player.</p></div>
+        <div class="card"><h4>StoryRunner</h4><p>The runtime manager — processes the timeline, evaluates conditions, queues elements, transitions scenes.</p></div>
+        <div class="card"><h4>Actor Database</h4><p>Defines characters with portraits and poses, linked to each StoryProject.</p></div>
+      </div>
+      <p>All these components are pre-wired in the sample prefabs. You'll generally only need to create scenes and populate their timelines.</p>
+    </section>
+
+    <section id="first-scene">
+      <div class="sec-head"><span class="sec-num">05</span><h2>Setting up your first scene</h2></div>
+
+      <h3>1. Create a new scene asset</h3>
+      <p>In the Project window, right-click → <strong>Create → Story → Scene</strong>. Name it <code>Tutorial_Scene</code>.</p>
+
+      <h3>2. Assign the scene to the StoryRunner</h3>
+      <p>In your scene (the Unity scene that contains the StoryRunner), select the GameObject with the <code>StoryRunner</code> component and drag <code>Tutorial_Scene</code> into the <strong>Start Scene</strong> field.</p>
+
+      <h3>3. Configure basic scene properties</h3>
+      <p>Select <code>Tutorial_Scene</code> in the Project window. The Inspector shows a custom editor with several sections:</p>
+      <ul class="tut-list">
+        <li><strong>Background Image</strong> — assign a Sprite (e.g. a forest or city background).</li>
+        <li><strong>Intro Cinematic</strong> — optional; assign a <code>PlayableDirector</code> asset for an opening cutscene.</li>
+        <li><strong>BGM</strong> — assign an AudioClip for background music.</li>
+        <li><strong>Fade Settings</strong> — Fade In / Fade Out toggles, Color In/Out, Duration, Easing (e.g. OutSine).</li>
+        <li><strong>BGM Cinematic</strong> — if checked, the BGM plays during the intro cinematic rather than after.</li>
+      </ul>
+
+      <div class="shot">
+        <div class="shot-bar"><span></span><span></span><span></span><span class="fname">inspector — Tutorial_Scene.asset</span></div>
+        <div class="shot-body">
+          <div class="icon">🖼</div>
+          <span class="tag">Placeholder image</span>
+          <p class="desc">Replace with a screenshot of the Tutorial_Scene Inspector, showing Background, BGM, and Fade Settings.</p>
+        </div>
+      </div>
+
+      <div class="callout tip">
+        <span class="icon">TIP</span>
+        <p>Leave <strong>Fade In</strong> and <strong>Fade Out</strong> unchecked for now to keep things simple.</p>
+      </div>
+    </section>
+
+    <section id="editor-ui">
+      <div class="sec-head"><span class="sec-num">06</span><h2>Exploring the Scene Editor UI</h2></div>
+      <p>The Scene Editor is a custom UI that appears when you select a <code>StorySceneSO</code>. It's divided into four main areas:</p>
+      <div class="cards">
+        <div class="card"><h4>Scene Header</h4><p>Displays the scene name, which you can edit directly.</p></div>
+        <div class="card"><h4>Background Preview</h4><p>Shows the assigned background image and lets you tweak all visual/audio settings.</p></div>
+        <div class="card"><h4>Conditions</h4><p>Scene-level conditions used when the scene is part of a pool, to determine eligibility.</p></div>
+        <div class="card"><h4>Timeline</h4><p>The main list of elements — where you build your narrative.</p></div>
+      </div>
+
+      <div class="shot">
+        <div class="shot-bar"><span></span><span></span><span></span><span class="fname">scene-editor-overview.png</span></div>
+        <div class="shot-body">
+          <div class="icon">🖼</div>
+          <span class="tag">Placeholder image</span>
+          <p class="desc">Replace with a full screenshot of the Scene Editor, labelling the Header, Background Preview, Conditions, and Timeline regions.</p>
+        </div>
+      </div>
+
+      <p>The Timeline panel supports drag-and-drop reordering, nested elements (branches inside a Choice or Conditional), adding elements via <strong>+ Add Element</strong>, and collapsing complex elements to keep the view tidy.</p>
+    </section>
+
+    <section id="dialogue">
+      <div class="sec-head"><span class="sec-num">07</span><h2>Building the timeline — adding dialogue</h2><span class="fam-tag narrative">Narrative</span></div>
+
+      <h3>1. Add a Dialogue element</h3>
+      <p>In the Timeline section, click <strong>+ Add Element</strong>, then choose <strong>Dialogue</strong>. A new entry labelled "Dialogue" appears — expand it via the foldout arrow.</p>
+
+      <h3>2. Configure the dialogue</h3>
+      <ul class="tut-list">
+        <li><strong>Actor</strong> — pick a character from the dropdown, defined in your StoryProject's Actors list. Each Actor has a name, a portrait sprite, and a list of poses.</li>
+        <li><strong>Pose</strong> — e.g. "Happy" or "Angry." The default "Portrait" uses the main portrait.</li>
+        <li><strong>Image Slot</strong> — where the portrait appears. "Auto" uses the DialogueUI's default slot; custom slots (Left, Right, Center) can be defined in the StoryProject.</li>
+        <li><strong>Dialogue Text</strong> — the line the character speaks. Rich text (bold, italic, colour) is supported.</li>
+      </ul>
+
+      <div class="example">
+        <span class="k">Actor:</span> Old Man<br>
+        <span class="k">Pose:</span> Talking<br>
+        <span class="k">Text:</span> "Welcome, traveller. You have arrived just in time."
+      </div>
+
+      <h3>3. Add more dialogue</h3>
+      <p>Repeat the process to add a second line from another character, or continue with the same one.</p>
+
+      <h3>4. Preview the scene</h3>
+      <p>Press <strong>Play</strong> in Unity. The scene loads, and your dialogue lines appear sequentially — click or press space to advance. This confirms the dialogue system is working.</p>
+    </section>
+
+    <section id="choices">
+      <div class="sec-head"><span class="sec-num">08</span><h2>Adding choices and branching</h2><span class="fam-tag branch">Branching</span></div>
+      <p>Choices let the player influence the story. Let's add one after the initial dialogue.</p>
+
+      <h3>1. Add a Choice element</h3>
+      <p>Click <strong>+ Add Element</strong> and select <strong>Choice</strong>. A new element named "Choices" appears.</p>
+
+      <h3>2. Expand and add branches</h3>
+      <p>Expand the Choice element. You'll see a header with a <strong>+ Choice</strong> button — click it to add your first branch, then click the branch header to expand it and rename it to the choice text, e.g. <em>"Help the old man."</em> Add a second branch, <em>"Ignore him."</em></p>
+
+      <h3>3. Add content to each branch</h3>
+      <p>Each branch can contain its own nested timeline. Click <strong>+ element</strong> inside a branch to add, for example, a Dialogue element that responds to that choice.</p>
+      <div class="example">
+        <span class="k">Help branch —</span> Old Man: "Thank you! I need you to find my lost amulet."<br>
+        <span class="k">Ignore branch —</span> Old Man: "Very well, I'll find someone else."
+      </div>
+      <p>You can nest further choices, conditionals, and other elements inside branches to create deep branching.</p>
+
+      <h3>4. Timer support (optional)</h3>
+      <p>Set a timer on the Choice element so that if the player doesn't respond in time, the first branch is chosen automatically. Click <strong>+ Timer</strong> on the header and drag the slider (e.g. 5 seconds). Click <strong>− Timer</strong> to disable it.</p>
+
+      <div class="shot">
+        <div class="shot-bar"><span></span><span></span><span></span><span class="fname">choice-element-branches.png</span></div>
+        <div class="shot-body">
+          <div class="icon">🖼</div>
+          <span class="tag">Placeholder image</span>
+          <p class="desc">Replace with a screenshot of an expanded Choice element showing two branches and the Timer control.</p>
+        </div>
+      </div>
+
+      <h3>5. Test it</h3>
+      <p>Run the scene again. After the dialogue, choice buttons should appear — selecting one continues the timeline into that branch.</p>
+    </section>
+
+    <section id="conditionals">
+      <div class="sec-head"><span class="sec-num">09</span><h2>Using conditional logic and variables</h2><span class="fam-tag branch">Branching</span></div>
+      <p>Conditionals change the story based on player decisions or other tracked values. First, you need a variable.</p>
+
+      <h3>1. Define a variable in the StoryProject</h3>
+      <p>Open your StoryProject asset. In the <strong>Database</strong> section, click <strong>+</strong> to add a new variable — name it <code>player_trust</code>, set <strong>Value Type</strong> to <code>Float</code> (or <code>Int</code>), and <strong>Base Value</strong> to <code>0</code>.</p>
+
+      <h3>2. Add a Set Variable element</h3>
+      <p>Add a <strong>Set Variable</strong> element to your timeline. Select the <code>player_trust</code> variable, set the operation (e.g. <code>+= 1</code>) and value. Place it after the "Help" branch, e.g. <code>player_trust += 10</code>.</p>
+
+      <h3>3. Add a Conditional element</h3>
+      <p>Add a <strong>Conditional</strong> element and give it branches:</p>
+      <ul class="tut-list">
+        <li><strong>First branch</strong> — condition <code>player_trust &gt; 5</code>, with dialogue for high trust.</li>
+        <li><strong>Second branch (else)</strong> — no conditions, with dialogue for low trust.</li>
+      </ul>
+      <div class="callout tip">
+        <span class="icon">TIP</span>
+        <p>You can add multiple conditions to a branch (AND logic) using the <strong>+ condition</strong> button on the branch header.</p>
+      </div>
+
+      <h3>4. Test the conditional logic</h3>
+      <p>Run the scene. Choose "Help" to raise trust and confirm the high-trust response plays; choose "Ignore" and confirm the low-trust response appears instead.</p>
+    </section>
+
+    <section id="data">
+      <div class="sec-head"><span class="sec-num">10</span><h2>Working with data — Set Variable and conditions</h2><span class="fam-tag data">Data</span></div>
+      <p>Variables are the backbone of persistent story state. Quick reference:</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Element</th><th>Property</th><th>Details</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="3"><span class="fam-dot data"></span>Set Variable</td><td>Variable Name</td><td>Chosen from the project database.</td></tr>
+            <tr><td>Operation</td><td><code>=</code>, <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code> (or Set for direct assignment).</td></tr>
+            <tr><td>Value</td><td>A numeric value, or another variable reference if supported.</td></tr>
+            <tr><td rowspan="3"><span class="fam-dot branch"></span>Condition</td><td>Left Side</td><td>A variable name or numeric constant.</td></tr>
+            <tr><td>Operator</td><td><code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code></td></tr>
+            <tr><td>Right Side</td><td>A constant or another variable.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Conditions can live at the scene level — making a whole scene available only when met — or inside individual branches.</p>
+    </section>
+
+    <section id="cinematics">
+      <div class="sec-head"><span class="sec-num">11</span><h2>Adding cinematics and visual effects</h2><span class="fam-tag flow">Cinematic / Flow</span></div>
+      <p>Enrich your scenes with cutscenes, slides, and other visual commands.</p>
+      <div class="cards">
+        <div class="card"><h4>Director</h4><p>Plays a Unity Timeline (<code>.playable</code>) asset with custom tracks. The VisualEngine waits for it to finish before continuing.</p></div>
+        <div class="card"><h4>Play Cinematic</h4><p>Similar to Director, but for a dedicated cinematic clip (PlayableDirector) — use for standalone cinematic assets.</p></div>
+        <div class="card"><h4>Slide</h4><p>A full-screen image with a transition (Slide In/Out, Fade). Set duration, direction, and In/Out.</p></div>
+        <div class="card"><h4>Wait</h4><p>Pauses the timeline for a set number of seconds — useful for timing events.</p></div>
+      </div>
+      <p>All of these are queued and executed in order by the VisualEngine, and can be freely mixed with dialogue and choices.</p>
+    </section>
+
+    <section id="testing">
+      <div class="sec-head"><span class="sec-num">12</span><h2>Testing your scene</h2></div>
+      <div class="checklist">
+        <label><input type="checkbox"><span><code>Tutorial_Scene</code> is assigned to the Start Scene field of the StoryRunner.</span></label>
+        <label><input type="checkbox"><span>Press Play in Unity — the scene loads and the timeline begins.</span></label>
+        <label><input type="checkbox"><span>Interact with choices and observe conditional branches.</span></label>
+        <label><input type="checkbox"><span>Use the DialogueUI to advance text (click or press space).</span></label>
+      </div>
+      <p>If something doesn't work, check that: the StoryProject is correctly assigned to the StoryRunner; Actors and variables are defined; background images and audio clips are assigned; and the DialogueUI is present in the scene and referenced by the StoryRunner.</p>
+    </section>
+
+    <section id="pools">
+      <div class="sec-head"><span class="sec-num">13</span><h2>Beyond a single scene — pools and arcs</h2></div>
+      <p>Most stories consist of multiple scenes. The Story Tool offers two ways to organise them.</p>
+
+      <h3>Scene pools</h3>
+      <p>The StoryProject has a <strong>Timeline Type</strong> that determines how the next scene is chosen:</p>
+      <ul class="tut-list">
+        <li><strong>Linear</strong> — scenes play in list order (respecting validity conditions); invalid scenes are skipped.</li>
+        <li><strong>Storylet</strong> — the runner picks a random scene from all valid scenes in the pool, great for non-linear exploration.</li>
+        <li><strong>Dynamic</strong> — custom logic selects the next scene via code.</li>
+      </ul>
+
+      <h3>Arcs</h3>
+      <p>An <strong>ArcSO</strong> is a special scene that contains a list of child scenes. When the runner encounters an Arc, it enters that arc and uses its own pool type — allowing nested chapters. Create one via right-click → <strong>Create → Story → Arc</strong>, then assign child scenes; arcs and regular scenes can be freely mixed.</p>
+    </section>
+
+    <section id="ui-customization">
+      <div class="sec-head"><span class="sec-num">14</span><h2>Customizing the UI</h2></div>
+      <p>The DialogueUI is a prefab you can modify to match your game's style.</p>
+      <ul class="tut-list">
+        <li><strong>Text Style</strong> — edit the <code>Text</code> component on the dialogue bubble.</li>
+        <li><strong>Choice Buttons</strong> — modify the button prefab used for choices.</li>
+        <li><strong>Portrait Slots</strong> — adjust positions and sizes of portrait placeholders.</li>
+        <li><strong>Localization</strong> — use <code>LocalizationTables</code> in the StoryProject for translated strings; switch languages via <code>StoryRunner.SetLanguage()</code>.</li>
+      </ul>
+      <div class="shot">
+        <div class="shot-bar"><span></span><span></span><span></span><span class="fname">dialogue-ui-prefab.png</span></div>
+        <div class="shot-body">
+          <div class="icon">🖼</div>
+          <span class="tag">Placeholder image</span>
+          <p class="desc">Replace with a screenshot of the DialogueUI prefab hierarchy and its Text / Choice Button / Portrait Slot components.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="saving">
+      <div class="sec-head"><span class="sec-num">15</span><h2>Saving and loading</h2><span class="fam-tag data">Data</span></div>
+      <p>The Story Tool includes a basic save system that serialises:</p>
+      <ul class="tut-list">
+        <li>All variable values.</li>
+        <li>The current scene and element index.</li>
+        <li>The state of scene pools (remaining scenes in the main list and active arc).</li>
+      </ul>
+      <p>Add a <strong>Save</strong> element to your timeline to create a save point. Trigger a load by calling <code>SaveSystem.Load()</code> from your own code — e.g. from a main menu. The sample project includes an example.</p>
+      <div class="example">
+        <span class="k">Save:</span> SaveSystem.Save(this)<br>
+        <span class="k">Load:</span> SaveSystem.Load()
+      </div>
+    </section>
+
+    <section id="appendix">
+      <div class="sec-head"><span class="sec-num">16</span><h2>Appendix — element reference</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Element</th><th>Description</th><th>Key properties</th></tr></thead>
+          <tbody>
+            <tr><td><span class="fam-dot narrative"></span>Dialogue</td><td>Displays a line of text with actor portrait.</td><td>Actor, Pose, Text, Slot</td></tr>
+            <tr><td><span class="fam-dot branch"></span>Choice</td><td>Presents multiple options; each leads to a branch.</td><td>Choices (ChoiceBranch list), Timer</td></tr>
+            <tr><td><span class="fam-dot branch"></span>Conditional</td><td>Executes the first branch whose conditions are met.</td><td>Branches (BranchElement list)</td></tr>
+            <tr><td><span class="fam-dot flow"></span>Director</td><td>Plays a Timeline asset.</td><td>Director asset</td></tr>
+            <tr><td><span class="fam-dot flow"></span>Play Cinematic</td><td>Plays a cinematic clip.</td><td>Cinematic asset</td></tr>
+            <tr><td><span class="fam-dot flow"></span>Slide</td><td>Shows a full-screen image with transition.</td><td>Slide type (In/Out), Sprite, Duration</td></tr>
+            <tr><td><span class="fam-dot flow"></span>Wait</td><td>Pauses execution.</td><td>Duration (seconds)</td></tr>
+            <tr><td><span class="fam-dot branch"></span>Goto Scene</td><td>Immediately jumps to another scene.</td><td>Target Scene (StorySceneSO)</td></tr>
+            <tr><td><span class="fam-dot branch"></span>Random</td><td>Selects one scene from a list at random.</td><td>Scenes (StorySceneSO list)</td></tr>
+            <tr><td><span class="fam-dot data"></span>Set Variable</td><td>Modifies a story variable.</td><td>Variable, Operation, Value</td></tr>
+            <tr><td><span class="fam-dot data"></span>Save</td><td>Creates a save point.</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>For advanced usage, consult the full API documentation and explore the example scenes provided with the tool.</p>
+    </section>
+
+  </main>
+</div>
+
+<button id="top-btn" aria-label="Back to top">↑</button>
+
+<footer>
+  “Happy storytelling.”
+  <div class="fine">Story Tool Tutorial · v1.0 · Unity 2020.3+</div>
+</footer>
+
+<script>
+  // progress bar
+  const progressBar = document.getElementById('progress');
+  function updateProgress(){
+    const h = document.documentElement;
+    const scrolled = h.scrollTop;
+    const height = h.scrollHeight - h.clientHeight;
+    progressBar.style.width = (height > 0 ? (scrolled / height) * 100 : 0) + '%';
+  }
+  document.addEventListener('scroll', updateProgress, { passive: true });
+  updateProgress();
+
+  // back to top
+  const topBtn = document.getElementById('top-btn');
+  document.addEventListener('scroll', () => {
+    topBtn.classList.toggle('show', window.scrollY > 600);
+  }, { passive: true });
+  topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+  // mobile toc toggle
+  const menuBtn = document.getElementById('menu-btn');
+  const toc = document.getElementById('toc');
+  menuBtn.addEventListener('click', () => {
+    const open = toc.classList.toggle('open');
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  toc.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+    toc.classList.remove('open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+  }));
+
+  // active section highlighting
+  const sections = document.querySelectorAll('main section[id]');
+  const links = document.querySelectorAll('nav.toc a');
+  const linkMap = new Map();
+  links.forEach(l => linkMap.set(l.getAttribute('href').slice(1), l));
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      const link = linkMap.get(entry.target.id);
+      if (!link) return;
+      if (entry.isIntersecting){
+        links.forEach(l => l.classList.remove('active'));
+        link.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-15% 0px -70% 0px', threshold: 0 });
+
+  sections.forEach(s => observer.observe(s));
+</script>
+
+</body>
+</html>
